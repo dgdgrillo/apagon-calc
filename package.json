@@ -1,0 +1,28 @@
+{
+  "name": "apagon-calc",
+  "version": "1.0.0",
+  "description": "Calcula cuántas horas dura la batería de tu inversor",
+  "author": { "name": "Diosdany", "email": "diosdany@example.com" },
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "@capacitor/cli": "^6.2.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0"
+  },
+  "build": {
+    "appId": "com.diosdany.apagoncalc",
+    "productName": "Apagon Calc",
+    "files": ["electron/**", "www/**"],
+    "win": { "target": ["portable", "nsis"] },
+    "linux": { "target": ["AppImage"], "category": "Utility" },
+    "mac": { "target": ["dmg"], "category": "public.app-category.utilities" }
+  }
+}
