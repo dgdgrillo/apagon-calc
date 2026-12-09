@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apagón Calc</title>
+<style>
+:root{--bg:#0d131d;--panel:#151d2b;--line:#263247;--text:#e6ebf3;--mute:#8c9ab0;--amber:#f2a93b;--ok:#4cc38a;--warn:#f2a93b;--bad:#ef6461;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.7rem;margin:.2rem 0 0;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 20px;max-width:60ch}
+h2{font-size:1.05rem;margin:0 0 12px}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;background:#0f1622;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.err{color:var(--bad);font-size:.8rem;min-height:1.1em;margin-top:2px}
+.invalid{border-color:var(--bad)}
+.gauge{height:26px;background:#0f1622;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.gauge>div{height:100%;width:0;transition:width .5s,background .3s}
+.big{font-size:2.6rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.stat div{background:#0f1622;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:.75rem;color:var(--mute)}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.85rem;font-weight:600;color:#0d131d}
+.msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0f1622;font-size:.92rem}
+.msg.bad{border-color:var(--bad)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:6px 4px;text-align:left;font-size:.9rem;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:.78rem}
+td input[type=number]{padding:5px 6px;width:72px}
+td input[type=checkbox]{width:20px;height:20px;accent-color:var(--amber)}
+.off td{opacity:.45}
+.table-wrap{overflow-x:auto}
+button{background:var(--amber);color:#1a1205;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line);font-weight:500}
+button.x{background:transparent;color:var(--mute);padding:2px 8px;font-size:1.1rem}
+.add{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-top:12px;align-items:end}
+@media(max-width:520px){.add{grid-template-columns:1fr 1fr}.add button{grid-column:1/-1}}
+.full{grid-column:1/-1}
+.tip{color:var(--mute);font-size:.8rem;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Apagón Calc</h1>
+<p class="sub">Calcula cuántas horas te dura la batería de tu inversor según los equipos que conectas.</p>
+
+<div class="grid">
+  <section class="panel">
+    <h2>Tu sistema</h2>
+    <div class="row">
+      <div><label for="volt">Voltaje de la batería</label>
+        <select id="volt"><option>12</option><option>24</option><option>48</option></select></div>
+      <div><label for="ah">Capacidad (Ah)</label><input id="ah" type="number" inputmode="decimal" min="1" step="any"><div class="err" id="e-ah"></div></div>
+    </div>
+    <div class="row">
+      <div><label for="tipo">Tipo de batería</label>
+        <select id="tipo"><option value="0.5">Plomo-ácido (50% útil)</option><option value="0.8">Litio (80% útil)</option></select></div>
+      <div><label for="inv">Potencia del inversor (W)</label><input id="inv" type="number" inputmode="decimal" min="1" step="any"><div class="err" id="e-inv"></div></div>
+    </div>
+    <div class="row">
+      <div><label for="ef">Eficiencia del inversor (%)</label><input id="ef" type="number" inputmode="decimal" min="50" max="100" step="any"><div class="err" id="e-ef"></div></div>
+      <div><label for="ap">Duración del apagón (h)</label><input id="ap" type="number" inputmode="decimal" min="0.5" step="any"><div class="err" id="e-ap"></div></div>
+    </div>
+    <button class="ghost" id="reset" type="button">Restablecer ejemplo</button>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <h2>Resultado</h2>
+    <div class="big" id="horas">—</div>
+    <div id="estado"></div>
+    <div class="gauge"><div id="barra"></div></div>
+    <div class="tip" id="barra-txt"></div>
+    <div class="stat">
+      <div><b id="s-wh">—</b><span>Energía útil (Wh)</span></div>
+      <div><b id="s-w">—</b><span>Carga actual (W)</span></div>
+      <div><b id="s-pct">—</b><span>Uso del inversor</span></div>
+    </div>
+    <div class="msg" id="aviso" hidden></div>
+  </section>
+
+  <section class="panel full">
+    <h2>Equipos conectados</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Usar</th><th>Equipo</th><th>Watts</th><th>Cant.</th><th>Total W</th><th></th></tr></thead>
+      <tbody id="lista"></tbody>
+    </table></div>
+    <div class="add">
+      <div><label for="n-nom">Nuevo equipo</label><input id="n-nom" type="text" maxlength="30" placeholder="Ej: Batidora"></div>
+      <div><label for="n-w">Watts</label><input id="n-w" type="number" inputmode="decimal" min="1" step="any"></div>
+      <div><label for="n-c">Cantidad</label><input id="n-c" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+      <button type="button" id="add">Agregar</button>
+    </div>
+    <div class="err" id="e-add"></div>
+    <div class="tip">Desmarca "Usar" para ver cuánto ganas apagando un equipo. Los watts de los ejemplos son aproximados: revisa la etiqueta de tu equipo.</div>
+  </section>
+</div>
+</main>
+
+<script>
+const KEY = "apagon-calc-v1";
+const EJEMPLO = {
+  sys: {volt:"24", ah:200, tipo:"0.5", inv:2000, ef:85, ap:6},
+  eq: [
+    {n:"Ventilador", w:60, c:2, on:true},
+    {n:"Luz LED", w:9, c:5, on:true},
+    {n:"Televisor", w:80, c:1, on:true},
+    {n:"Router wifi", w:12, c:1, on:true},
+    {n:"Cargador de móvil", w:10, c:3, on:true},
+    {n:"Nevera", w:150, c:1, on:true},
+    {n:"Arrocera", w:700, c:1, on:false}
+  ]
+};
+let st = cargar();
+const $ = id => document.getElementById(id);
+
+function cargar(){
+  try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.sys && Array.isArray(d.eq)) return d; } }catch(e){}
+  return JSON.parse(JSON.stringify(EJEMPLO));
+}
+function guardar(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+const fmt = (n,d=1) => Number(n).toLocaleString("es-ES",{maximumFractionDigits:d});
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function leerSistema(){
+  const campos = [["ah","e-ah",1,100000,"Escribe los Ah de tu batería."],["inv","e-inv",1,100000,"Escribe la potencia del inversor."],["ef","e-ef",50,100,"Usa un valor entre 50 y 100."],["ap","e-ap",0.5,200,"Escribe las horas del apagón (mínimo 0,5)."]];
+  let ok = true;
+  campos.forEach(([id,eid,min,max,msg]) => {
+    const v = parseFloat($(id).value);
+    const bad = !isFinite(v) || v < min || v > max;
+    $(id).classList.toggle("invalid", bad);
+    $(eid).textContent = bad ? msg : "";
+    if(bad) ok = false; else st.sys[id] = v;
+  });
+  st.sys.volt = $("volt").value; st.sys.tipo = $("tipo").value;
+  return ok;
+}
+
+function calcular(){
+  const ok = leerSistema();
+  guardar();
+  const activos = st.eq.filter(e => e.on);
+  const carga = activos.reduce((s,e) => s + e.w*e.c, 0);
+  document.querySelectorAll("#lista tr").forEach((tr,i) => {
+    tr.classList.toggle("off", !st.eq[i].on);
+  });
+  if(!ok){
+    ["horas","s-wh","s-w","s-pct"].forEach(id => $(id).textContent = "—");
+    $("estado").innerHTML = ""; $("barra").style.width = "0"; $("barra-txt").textContent = "Completa los datos del sistema para ver el resultado.";
+    $("aviso").hidden = true; return;
+  }
+  const s = st.sys;
+  const wh = s.volt*s.ah*s.tipo*(s.ef/100);
+  const horas = carga > 0 ? wh/carga : Infinity;
+  const pct = carga/s.inv*100;
+  $("s-wh").textContent = fmt(wh,0);
+  $("s-w").textContent = fmt(carga,0);
+  $("s-pct").textContent = fmt(pct,0)+"%";
+  if(carga === 0){
+    $("horas").textContent = "—"; $("estado").innerHTML = "";
+    $("barra").style.width = "0"; $("barra-txt").textContent = "Marca al menos un equipo para calcular.";
+    $("aviso").hidden = true; return;
+  }
+  const h = Math.floor(horas), m = Math.round((horas-h)*60);
+  $("horas").textContent = horas >= 100 ? "+100 h" : (h+" h "+(m<10?"0":"")+m+" min");
+  const ratio = horas/s.ap;
+  const nivel = ratio >= 1.15 ? ["ok","Llegas al final del apagón"] : ratio >= 1 ? ["warn","Llegas justo"] : ["bad","No te alcanza"];
+  const col = "var(--"+nivel[0]+")";
+  $("estado").innerHTML = '<span class="badge" style="background:'+col+'">'+nivel[1]+'</span>';
+  $("barra").style.width = Math.min(100, ratio*100)+"%";
+  $("barra").style.background = col;
+  $("barra-txt").textContent = "La batería cubre el "+fmt(Math.min(ratio*100,999),0)+"% de un apagón de "+fmt(s.ap)+" h.";
+  const av = $("aviso"); av.hidden = false; av.className = "msg";
+  let t = "";
+  if(carga > s.inv){ av.classList.add("bad"); t += "⚠ La carga ("+fmt(carga,0)+" W) supera la potencia del inversor ("+fmt(s.inv,0)+" W). Apaga equipos o el inversor se puede dañar. "; }
+  else if(pct > 80){ t += "El inversor está al "+fmt(pct,0)+"% de su capacidad. Mejor no pasar del 80%. "; }
+  if(ratio < 1){
+    const orden = activos.map(e => ({e, t:e.w*e.c})).sort((a,b) => b.t-a.t);
+    let c = carga; const apagar = [];
+    for(const x of orden){ if(wh/c >= s.ap) break; c -= x.t; apagar.push(x.e.n); if(c<=0) break; }
+    if(c > 0 && wh/c >= s.ap) t += "Para llegar a "+fmt(s.ap)+" h apaga: "+apagar.map(esc).join(", ")+".";
+    else t += "Aun apagando todo lo posible no llegas a "+fmt(s.ap)+" h: necesitas más batería.";
+  }
+  if(!t) t = "Todo en orden. Te sobran "+fmt(horas-s.ap)+" h de batería.";
+  av.innerHTML = t;
+}
+
+function dibujar(){
+  const tb = $("lista"); tb.innerHTML = "";
+  st.eq.forEach((e,i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td><input type="checkbox" '+(e.on?"checked":"")+' aria-label="Usar '+esc(e.n)+'"></td><td>'+esc(e.n)+'</td><td>'+fmt(e.w,0)+'</td><td>'+e.c+'</td><td>'+fmt(e.w*e.c,0)+'</td><td><button class="x" type="button" aria-label="Quitar '+esc(e.n)+'">×</button></td>';
+    tr.querySelector("input").onchange = ev => { e.on = ev.target.checked; calcular(); };
+    tr.querySelector("button").onclick = () => { st.eq.splice(i,1); dibujar(); calcular(); };
+    tb.appendChild(tr);
+  });
+}
+
+function volcar(){
+  const s = st.sys;
+  $("volt").value = s.volt; $("tipo").value = s.tipo;
+  ["ah","inv","ef","ap"].forEach(id => $(id).value = s[id]);
+}
+
+$("add").onclick = () => {
+  const n = $("n-nom").value.trim(), w = parseFloat($("n-w").value), c = parseInt($("n-c").value,10);
+  const e = $("e-add");
+  if(!n){ e.textContent = "Escribe el nombre del equipo."; return; }
+  if(!isFinite(w) || w <= 0 || w > 20000){ e.textContent = "Los watts deben ser un número mayor que 0."; return; }
+  if(!isFinite(c) || c < 1 || c > 100){ e.textContent = "La cantidad debe ser entre 1 y 100."; return; }
+  e.textContent = "";
+  st.eq.push({n, w, c, on:true});
+  $("n-nom").value = ""; $("n-w").value = ""; $("n-c").value = 1;
+  dibujar(); calcular();
+};
+$("reset").onclick = () => { st = JSON.parse(JSON.stringify(EJEMPLO)); volcar(); dibujar(); calcular(); };
+["volt","ah","tipo","inv","ef","ap"].forEach(id => $(id).addEventListener("input", calcular));
+
+volcar(); dibujar(); calcular();
+</script>
+</body>
+</html>
